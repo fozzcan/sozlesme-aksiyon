@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ClauseGuard Demo (Single-file + Chat Search)</title>
+  <style>
+    :root { --bg:#f6f7fb; --card:#fff; --text:#111; --muted:#666; --line:#e9e9ef; --brand:#111; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family: Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .topbar { background:var(--brand); color:#fff; padding:14px 0; }
+    .wrap { max-width:1200px; margin:0 auto; padding:0 16px; }
+    .topbar-inner { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .brand { font-weight:900; font-size:18px; }
+    .sub { font-size:13px; opacity:.85; margin-top:4px; }
+    .lang a { color:#ddd; text-decoration:none; margin-left:10px; font-weight:800; }
+    .lang a.active { color:#fff; text-decoration:underline; }
+    .page { padding:18px 0 34px; }
+    .grid { display:grid; grid-template-columns: 420px 1fr; gap:16px; align-items:start; }
+    @media (max-width: 1050px){ .grid{ grid-template-columns:1fr; } }
+    .card { background:var(--card); border-radius:14px; padding:16px; box-shadow:0 2px 12px rgba(0,0,0,.06); border:1px solid rgba(0,0,0,.02); }
+    h2{ margin:0 0 10px; }
+    h3{ margin:12px 0 8px; }
+    h4{ margin:10px 0 6px; }
+    .hint{ color:var(--muted); font-size:13px; margin:6px 0 0; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .btn { border:0; border-radius:12px; padding:10px 12px; font-weight:900; cursor:pointer; background:#111; color:#fff; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .btn.secondary { background:#fff; color:#111; border:1px solid #ddd; }
+    .btn.small { padding:7px 10px; border-radius:10px; font-weight:900; font-size:12px; }
+    .pill { display:inline-block; padding:4px 10px; border-radius:999px; font-weight:900; font-size:12px; }
+    .pill.LOW{ background:#e8f7ee; color:#0a6b2f; }
+    .pill.MED{ background:#fff3d6; color:#7a4b00; }
+    .pill.HIGH{ background:#ffe3e3; color:#8c1010; }
+    .pill.OPEN{ background:#e7f0ff; color:#123a9b; }
+    .pill.DONE{ background:#e9e9e9; color:#333; }
+    .pill.DRAFT{ background:#f1f1f1; color:#333; }
+    .pill.LEGAL_APPROVED{ background:#e8f7ee; color:#0a6b2f; }
+    .pill.MGMT_APPROVED{ background:#fff3d6; color:#7a4b00; }
+    .pill.SENT{ background:#e7f0ff; color:#123a9b; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { text-align:left; padding:10px; border-bottom:1px solid var(--line); font-size:13px; vertical-align:top; }
+    tr:hover td { background:#fafafe; }
+    .link { color:#1a4fff; text-decoration:none; font-weight:800; }
+    .link:hover{ text-decoration:underline; }
+    label{ display:block; font-size:12px; font-weight:900; margin:10px 0 6px; color:#333; }
+    input, select, textarea {
+      width:100%; padding:10px 10px; border:1px solid #e6e6e6; border-radius:12px;
+      font-size:13px; outline:none; background:#fff;
+    }
+    textarea{ resize:vertical; }
+    .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media (max-width: 1050px){ .grid2{ grid-template-columns:1fr; } }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; }
+    .pre {
+      white-space:pre-wrap; background:#0b1020; color:#d7e0ff; padding:12px; border-radius:12px; overflow:auto;
+      border:1px solid rgba(255,255,255,.06);
+    }
+    .sep{ height:1px; background:var(--line); margin:14px 0; }
+    .toast{
+      position:fixed; right:14px; bottom:14px; background:#111; color:#fff; padding:10px 12px; border-radius:12px;
+      font-weight:800; font-size:13px; opacity:0; transform:translateY(10px); transition:.25s;
+    }
+    .toast.show{ opacity:1; transform:translateY(0); }
+
+    /* Chat UI */
+    .chat { display:flex; flex-direction:column; gap:10px; }
+    .chatlog { max-height: 320px; overflow:auto; border:1px solid var(--line); border-radius:14px; padding:10px; background:#fbfbff; }
+    .msg { display:flex; gap:10px; margin:8px 0; }
+    .msg .bubble{
+      padding:10px 12px; border-radius:14px; max-width: 92%;
+      border:1px solid rgba(0,0,0,.06);
+      box-shadow: 0 1px 8px rgba(0,0,0,.04);
+      font-size:13px; line-height:1.35;
+    }
+    .msg.user { justify-content:flex-end; }
+    .msg.user .bubble { background:#111; color:#fff; border-color:#111; }
+    .msg.bot .bubble { background:#fff; color:#111; }
+    .chiprow{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .chip{
+      background:#fff; border:1px solid #ddd; border-radius:999px; padding:6px 10px; font-weight:900;
+      cursor:pointer; font-size:12px;
+    }
+    .chip:hover{ background:#f7f7fb; }
+    .evidenceCard{
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:14px;
+      padding:10px 12px;
+      margin-top:10px;
+    }
+    .scoreLine{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .smallmuted{ color:var(--muted); font-size:12px; }
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; background:#eee; padding:2px 6px; border-radius:8px; }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <div>
+        <div class="brand" id="ui_brand">ClauseGuard Demo</div>
+        <div class="sub" id="ui_subtitle">Sözleşme içi chat arama + kanıt + taslak + onay akışı (tek dosya demo)</div>
+      </div>
+      <div class="lang">
+        <a href="#" id="lang_tr" class="active">TR</a>
+        <a href="#" id="lang_en">EN</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap page">
+    <div class="grid">
+      <!-- LEFT -->
+      <div class="card">
+        <h2 id="ui_left_title">Demo Sözleşmeler</h2>
+        <p class="hint" id="ui_left_hint">
+          Tek dosyalık demo. Chat arama: seçili sözleşme metninde keyword + synonym ile paragraf kanıtı bulur.
+        </p>
+
+        <div class="sep"></div>
+
+        <div class="row">
+          <button class="btn" id="btn_reset">Demo Data Yükle / Sıfırla</button>
+          <button class="btn secondary" id="btn_export">Export JSON</button>
+          <button class="btn secondary" id="btn_import">Import JSON</button>
+          <input type="file" id="import_file" accept="application/json" style="display:none;" />
+        </div>
+
+        <div class="sep"></div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width:54px;">ID</th>
+              <th id="ui_th_file">Sözleşme</th>
+              <th id="ui_th_risk">Risk</th>
+              <th id="ui_th_crit">Kritik</th>
+            </tr>
+          </thead>
+          <tbody id="contracts_tbody"></tbody>
+        </table>
+
+        <div class="sep"></div>
+
+        <h3 id="ui_open_tasks">Açık Görevler</h3>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:60px;">#</th>
+              <th id="ui_th_role">Rol</th>
+              <th id="ui_th_title">Başlık</th>
+              <th id="ui_th_due">Termin</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tasks_tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="card" id="detail_card">
+        <h2 id="ui_detail_title">Detay</h2>
+        <p class="hint" id="ui_detail_hint">Soldan bir sözleşme seçin.</p>
+
+        <div id="detail_content" style="display:none;">
+          <div class="grid2">
+            <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+              <h3 id="ui_summary">Özet</h3>
+              <div id="summary_box"></div>
+            </div>
+            <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+              <h3 id="ui_workflow">Onay Akışı</h3>
+              <div id="workflow_box"></div>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+
+          <!-- NEW: CHAT SEARCH -->
+          <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+            <h3 id="ui_chat_title">Sözleşme İçi Chat Arama</h3>
+            <p class="hint" id="ui_chat_hint">
+              Örnek: “fesih şartı”, “yenileme maddesi”, “cezai şart var mı?”, “notice kaç gün?”<br/>
+              Komutlar: <span class="kbd">termination</span>, <span class="kbd">renewal</span>, <span class="kbd">notice</span>, <span class="kbd">penalty</span>, <span class="kbd">payment</span>, <span class="kbd">dispute</span>, <span class="kbd">sla</span>, <span class="kbd">price</span>
+            </p>
+
+            <div class="chat">
+              <div class="chatlog" id="chatlog"></div>
+
+              <div class="row">
+                <input id="chat_input" placeholder="Sorunuzu yazın..." />
+                <button class="btn" id="btn_chat_send">Gönder</button>
+                <button class="btn secondary" id="btn_chat_clear">Chat Sıfırla</button>
+              </div>
+
+              <div class="chiprow" id="chiprow"></div>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+
+          <div class="grid2">
+            <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+              <h3 id="ui_notice">Bildirimi Taslağı</h3>
+
+              <div class="grid2">
+                <div>
+                  <label id="ui_notice_type">Tür</label>
+                  <select id="notice_type">
+                    <option value="non_renewal">Yenilenmeme</option>
+                    <option value="termination">Fesih</option>
+                    <option value="renewal_intent">Yenileme Niyeti</option>
+                  </select>
+                </div>
+                <div>
+                  <label id="ui_notice_lang">Dil</label>
+                  <select id="notice_lang">
+                    <option value="tr">TR</option>
+                    <option value="en">EN</option>
+                  </select>
+                </div>
+              </div>
+
+              <label id="ui_sender">Gönderen (Siz)</label>
+              <input id="sender" placeholder="Örn: ABC Sanayi A.Ş." />
+
+              <label id="ui_receiver">Alıcı (Karşı taraf)</label>
+              <input id="receiver" placeholder="Örn: XYZ Teknoloji Ltd." />
+
+              <label id="ui_subject">Sözleşme konusu</label>
+              <input id="subject" placeholder="Örn: Bakım hizmetleri" />
+
+              <div class="row" style="margin-top:12px;">
+                <button class="btn" id="btn_generate">Taslak Üret</button>
+                <button class="btn secondary" id="btn_copy">Kopyala</button>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="hint" id="ui_disclaimer">
+                  Taslaktır. Gönderim öncesi hukuk incelemesi önerilir.
+                </div>
+                <pre class="pre mono" id="draft_box"></pre>
+              </div>
+            </div>
+
+            <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+              <h3 id="ui_evidence">Madde Kanıtı</h3>
+              <p class="hint" id="ui_evidence_hint">
+                Taslak üretirken kullanılan ilgili maddelerin paragraf/çevresi.
+              </p>
+              <div id="evidence_box"></div>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+
+          <div class="grid2">
+            <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+              <h3 id="ui_contract_tasks">Sözleşme Görevleri</h3>
+
+              <h4 style="margin:10px 0 6px;" id="ui_new_task">Yeni Görev</h4>
+              <div class="grid2">
+                <div>
+                  <label id="ui_task_role">Rol</label>
+                  <select id="task_role">
+                    <option>Legal</option>
+                    <option>Management</option>
+                    <option>Finance</option>
+                    <option>Procurement</option>
+                    <option>Operations</option>
+                  </select>
+                </div>
+                <div>
+                  <label id="ui_task_priority">Öncelik</label>
+                  <select id="task_priority">
+                    <option value="LOW">LOW</option>
+                    <option value="MED" selected>MED</option>
+                    <option value="HIGH">HIGH</option>
+                  </select>
+                </div>
+              </div>
+              <label id="ui_task_title">Başlık</label>
+              <input id="task_title" placeholder="Örn: Fesih bildirimi taslağını gözden geçir" />
+              <label id="ui_task_desc">Açıklama</label>
+              <textarea id="task_desc" rows="3" placeholder="Detay..."></textarea>
+              <label id="ui_task_due">Termin (YYYY-MM-DD)</label>
+              <input id="task_due" placeholder="2026-01-20" />
+              <button class="btn" style="margin-top:10px;" id="btn_add_task">Görev Ekle</button>
+
+              <div class="sep"></div>
+
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:60px;">#</th>
+                    <th id="ui_th_status">Durum</th>
+                    <th id="ui_th_role2">Rol</th>
+                    <th id="ui_th_title2">Başlık</th>
+                    <th id="ui_th_prio">Öncelik</th>
+                    <th id="ui_th_due2">Termin</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="contract_tasks_tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+              <h3 id="ui_email">Mail Gönderim (Simülasyon)</h3>
+              <p class="hint" id="ui_email_hint">
+                Bu demo maili gerçekten göndermez. “Sent” durumuna geçirir ve mail içeriğini kopyalamanız için hazırlar.
+              </p>
+
+              <label id="ui_user_role">Kullanıcı rolü (demo)</label>
+              <select id="user_role">
+                <option value="Legal">Legal</option>
+                <option value="Management">Management</option>
+              </select>
+
+              <div class="row" style="margin-top:10px;">
+                <button class="btn" id="btn_legal_approve">Legal Approve</button>
+                <button class="btn" id="btn_mgmt_approve">Management Approve</button>
+                <button class="btn" id="btn_send">Send (Simüle)</button>
+                <button class="btn secondary" id="btn_reset_flow">Reset Flow</button>
+              </div>
+
+              <div class="sep"></div>
+
+              <div id="mail_preview"></div>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+
+          <h3 id="ui_raw">Sözleşme Metni (Demo)</h3>
+          <pre class="pre mono" id="raw_text"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Kopyalandı</div>
+
+  <script>
+    // -----------------------
+    // i18n
+    // -----------------------
+    const I18N = {
+      tr: {
+        subtitle: "Sözleşme içi chat arama + kanıt + taslak + onay akışı (tek dosya demo)",
+        leftTitle: "Demo Sözleşmeler",
+        leftHint: "Tek dosyalık demo. Chat arama: seçili sözleşme metninde keyword + synonym ile paragraf kanıtı bulur.",
+        thFile: "Sözleşme", thRisk:"Risk", thCrit:"Kritik",
+        openTasks:"Açık Görevler",
+        role:"Rol", title:"Başlık", due:"Termin",
+        detailHint:"Soldan bir sözleşme seçin.",
+        summary:"Özet", workflow:"Onay Akışı",
+        chatTitle:"Sözleşme İçi Chat Arama",
+        chatHint:"Örnek: “fesih şartı”, “yenileme maddesi”, “cezai şart var mı?”, “notice kaç gün?” Komutlar: termination, renewal, notice, penalty, payment, dispute, sla, price",
+        chatPlaceholder:"Sorunuzu yazın...",
+        chatSend:"Gönder",
+        chatClear:"Chat Sıfırla",
+        notice:"Bildirimi Taslağı",
+        noticeType:"Tür", noticeLang:"Dil",
+        sender:"Gönderen (Siz)", receiver:"Alıcı (Karşı taraf)", subject:"Sözleşme konusu",
+        generate:"Taslak Üret", copy:"Kopyala",
+        disclaimer:"Taslaktır. Gönderim öncesi hukuk incelemesi önerilir.",
+        evidence:"Madde Kanıtı", evidenceHint:"Taslak üretirken kullanılan ilgili maddelerin paragraf/çevresi.",
+        contractTasks:"Sözleşme Görevleri",
+        newTask:"Yeni Görev",
+        taskRole:"Rol", taskPriority:"Öncelik", taskTitle:"Başlık", taskDesc:"Açıklama", taskDue:"Termin (YYYY-MM-DD)",
+        addTask:"Görev Ekle",
+        status:"Durum", prio:"Öncelik",
+        raw:"Sözleşme Metni (Demo)",
+        email:"Mail Gönderim (Simülasyon)",
+        userRole:"Kullanıcı rolü (demo)",
+        reset:"Demo Data Yükle / Sıfırla", export:"Export JSON", import:"Import JSON",
+        legalApprove:"Legal Approve", mgmtApprove:"Management Approve", send:"Send (Simüle)", resetFlow:"Reset Flow",
+        done:"Tamam",
+        steps:{DRAFT:"DRAFT",LEGAL_APPROVED:"LEGAL_APPROVED",MGMT_APPROVED:"MGMT_APPROVED",SENT:"SENT"},
+        noticeTypes:{non_renewal:"Yenilenmeme",termination:"Fesih",renewal_intent:"Yenileme Niyeti"},
+        bot: {
+          hello: "Chat aramaya hazırım. Örn: “fesih şartı”, “notice kaç gün?”, “cezai şart” veya komut: termination/notice/penalty.",
+          noContract: "Önce soldan bir sözleşme seçin.",
+          noHit: "Bu sözleşme metninde güçlü bir eşleşme bulamadım. Daha spesifik bir kelime deneyin.",
+          hits: "İlgili maddeleri buldum. Kanıt paragraf(lar)ı aşağıda."
+        }
+      },
+      en: {
+        subtitle: "In-contract chat search + evidence + notice draft + approval workflow (single-file demo)",
+        leftTitle: "Demo Contracts",
+        leftHint: "Single-file demo. Chat search finds clause evidence inside the selected contract using keyword + synonyms.",
+        thFile:"Contract", thRisk:"Risk", thCrit:"Critical",
+        openTasks:"Open Tasks",
+        role:"Role", title:"Title", due:"Due",
+        detailHint:"Select a contract from the left.",
+        summary:"Summary", workflow:"Approval Workflow",
+        chatTitle:"In-Contract Chat Search",
+        chatHint:"Examples: “termination clause”, “renewal”, “any penalty?”, “notice period?” Commands: termination, renewal, notice, penalty, payment, dispute, sla, price",
+        chatPlaceholder:"Type your question...",
+        chatSend:"Send",
+        chatClear:"Clear Chat",
+        notice:"Notice Draft",
+        noticeType:"Type", noticeLang:"Language",
+        sender:"Sender (You)", receiver:"Receiver (Counterparty)", subject:"Contract subject",
+        generate:"Generate Draft", copy:"Copy",
+        disclaimer:"Draft only. Always review with counsel before sending.",
+        evidence:"Clause Evidence", evidenceHint:"Relevant clause paragraphs used when drafting the notice.",
+        contractTasks:"Contract Tasks",
+        newTask:"New Task",
+        taskRole:"Role", taskPriority:"Priority", taskTitle:"Title", taskDesc:"Description", taskDue:"Due (YYYY-MM-DD)",
+        addTask:"Add Task",
+        status:"Status", prio:"Priority",
+        raw:"Contract Text (Demo)",
+        email:"Email Sending (Simulation)",
+        userRole:"User role (demo)",
+        reset:"Load / Reset Demo Data", export:"Export JSON", import:"Import JSON",
+        legalApprove:"Legal Approve", mgmtApprove:"Management Approve", send:"Send (Simulated)", resetFlow:"Reset Flow",
+        done:"Done",
+        steps:{DRAFT:"DRAFT",LEGAL_APPROVED:"LEGAL_APPROVED",MGMT_APPROVED:"MGMT_APPROVED",SENT:"SENT"},
+        noticeTypes:{non_renewal:"Non-Renewal",termination:"Termination",renewal_intent:"Intent to Renew"},
+        bot: {
+          hello: "Ready. Try: “termination clause”, “notice period”, “penalty”, or commands: termination/notice/penalty.",
+          noContract: "Please select a contract first.",
+          noHit: "I couldn’t find a strong match in this contract. Try a more specific keyword.",
+          hits: "Found relevant clause evidence. See the paragraphs below."
+        }
+      }
+    };
+
+    // -----------------------
+    // Storage
+    // -----------------------
+    const LS_KEY = "clauseguard_demo_chat_v1";
+    function loadState(){
+      const raw = localStorage.getItem(LS_KEY);
+      if(!raw) return null;
+      try { return JSON.parse(raw); } catch { return null; }
+    }
+    function saveState(state){
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+    }
+
+    // -----------------------
+    // Demo Data
+    // -----------------------
+    function demoData(){
+      return {
+        lang: "tr",
+        selectedContractId: 1,
+        chatByContract: {}, // { [contractId]: [{role:'user'|'bot', text, meta?}] }
+        contracts: [
+          {
+            id: 1,
+            name_tr: "Tedarik Sözleşmesi (Demo) - TR",
+            name_en: "Supply Agreement (Demo) - TR",
+            parties: { a:"ABC Sanayi A.Ş.", b:"XYZ Teknoloji Ltd. Şti." },
+            subject: "Endüstriyel sensör tedariki ve bakım hizmetleri",
+            start_date: "2025-01-15",
+            end_date: "2026-01-15",
+            notice_days: 30,
+            auto_renewal: true,
+            critical_date: "2025-12-16",
+            risk_score: 78,
+            risk_level: "HIGH",
+            workflow_status: "DRAFT",
+            evidence: {
+              term: "İşbu Sözleşme 15.01.2025 tarihinde yürürlüğe girer ve 15.01.2026 tarihinde sona erer.",
+              notice: "Taraflardan her biri, sözleşmenin yenilenmesini istememesi halinde, bitiş tarihinden en az 30 gün önceden yazılı bildirimde bulunmalıdır.",
+              auto_renewal: "Sözleşme, aksine yazılı bildirim olmadıkça kendiliğinden 1 (bir) yıl uzar (otomatik yenilenir).",
+              penalty: "Cezai Şart: Hizmet seviyesinin ihlali halinde aylık bedelin %15’i oranında cezai şart uygulanır."
+            },
+            raw_text:
+`TEDARİK SÖZLEŞMESİ
+Konu: Endüstriyel sensör tedariki ve bakım hizmetleri
+
+Taraflar: ABC Sanayi A.Ş. ve XYZ Teknoloji Ltd. Şti.
+
+İşbu Sözleşme 15.01.2025 tarihinde yürürlüğe girer ve 15.01.2026 tarihinde sona erer.
+Sözleşme, aksine yazılı bildirim olmadıkça kendiliğinden 1 (bir) yıl uzar (otomatik yenilenir).
+
+Taraflardan her biri, sözleşmenin yenilenmesini istememesi halinde, bitiş tarihinden en az 30 gün önceden yazılı bildirimde bulunmalıdır.
+
+Cezai Şart: Hizmet seviyesinin ihlali halinde aylık bedelin %15’i oranında cezai şart uygulanır.`
+          },
+          {
+            id: 2,
+            name_tr: "Service Agreement (Demo) - EN",
+            name_en: "Service Agreement (Demo) - EN",
+            parties: { a:"Northwind Logistics Inc.", b:"Contoso Facilities Ltd." },
+            subject: "On-site maintenance services for HVAC systems",
+            start_date: "2025-02-01",
+            end_date: "2026-02-01",
+            notice_days: 30,
+            auto_renewal: true,
+            critical_date: "2026-01-02",
+            risk_score: 42,
+            risk_level: "MED",
+            workflow_status: "DRAFT",
+            evidence: {
+              term: "Term: The Agreement shall commence on 01/02/2025 and end on 01/02/2026.",
+              notice: "…unless either party provides at least 30 days prior written notice.",
+              auto_renewal: "Automatic renewal: This Agreement shall renew automatically for successive 12-month periods…",
+              penalty: "Liquidated Damages: … a penalty of 10% of the monthly fee may apply."
+            },
+            raw_text:
+`SERVICE AGREEMENT
+Subject: On-site maintenance services for HVAC systems
+
+This Agreement is made on 2025-02-01 between Northwind Logistics Inc. and Contoso Facilities Ltd.
+
+Term: The Agreement shall commence on 01/02/2025 and end on 01/02/2026.
+Automatic renewal: This Agreement shall renew automatically for successive 12-month periods unless either party provides at least 30 days prior written notice.
+
+Liquidated Damages: In case of SLA breach, a penalty of 10% of the monthly fee may apply.`
+          },
+          {
+            id: 3,
+            name_tr: "Alt Yüklenici Sözleşmesi (Demo) - TR",
+            name_en: "Subcontractor Agreement (Demo) - TR",
+            parties: { a:"[Yüklenici Şirket]", b:"[Alt Yüklenici]" },
+            subject: "Betonarme kalıp işleri",
+            start_date: "2025-03-01",
+            end_date: "2025-09-01",
+            notice_days: 15,
+            auto_renewal: false,
+            critical_date: "2025-08-17",
+            risk_score: 33,
+            risk_level: "MED",
+            workflow_status: "DRAFT",
+            evidence: {
+              term: "Süre: 01.03.2025 - 01.09.2025",
+              notice: "Fesih: Taraflardan biri, diğer tarafa en az 15 gün önceden yazılı bildirim yapmak suretiyle sözleşmeyi feshedebilir.",
+              auto_renewal: "Otomatik yenileme hükmü tespit edilmedi (demo).",
+              penalty: "Ceza: Süre gecikmesi halinde günlük 50.000 TL gecikme cezası uygulanır."
+            },
+            raw_text:
+`ALT YÜKLENİCİ SÖZLEŞMESİ
+Konu: Betonarme kalıp işleri
+
+Süre: 01.03.2025 - 01.09.2025
+Fesih: Taraflardan biri, diğer tarafa en az 15 gün önceden yazılı bildirim yapmak suretiyle sözleşmeyi feshedebilir.
+Ceza: Süre gecikmesi halinde günlük 50.000 TL gecikme cezası uygulanır.`
+          }
+        ],
+        tasks: [
+          { id: 101, contract_id: 1, role:"Legal", title:"Review notice deadline", due:"2025-12-16", status:"OPEN", priority:"HIGH", desc:"Validate clause and decide action (renew/non-renew/terminate)." },
+          { id: 102, contract_id: 1, role:"Management", title:"Decide renewal stance", due:"2025-12-16", status:"OPEN", priority:"HIGH", desc:"Approve decision before deadline." },
+          { id: 103, contract_id: 1, role:"Finance", title:"Assess penalty exposure", due:"", status:"OPEN", priority:"MED", desc:"Quantify exposure: SLA penalty %15." },
+
+          { id: 201, contract_id: 2, role:"Legal", title:"Confirm non-renewal clause", due:"2026-01-02", status:"OPEN", priority:"MED", desc:"Check notice terms and recipient details." },
+
+          { id: 301, contract_id: 3, role:"Legal", title:"Prepare termination notice draft", due:"2025-08-17", status:"OPEN", priority:"MED", desc:"Draft termination notice and route for approval." }
+        ],
+        lastDraftByContract: {}
+      };
+    }
+
+    // -----------------------
+    // Keyword + Synonym Search
+    // -----------------------
+    const SYN = {
+      termination: ["fesih","feshet","feshed","terminate","termination","cancel","cancellation","sona erdir","sona erme"],
+      renewal: ["yenile","yenilen","uzat","uzama","renew","renewal","extend","extension","auto-renew","otomatik yenilen"],
+      notice: ["bildirim","ihbar","tebligat","notice","notify","notification","written notice","yazılı bildirim"],
+      penalty: ["cezai şart","ceza","tazmin","gecikme cezası","penalty","liquidated damages","damages","fine"],
+      payment: ["ödeme","bedel","ücret","fatura","invoice","payment","fee","charge","billing"],
+      dispute: ["yetkili mahkeme","uyuşmazlık","tahkim","arabuluculuk","jurisdiction","dispute","arbitration","mediation","court","governing law"],
+      sla: ["sla","hizmet seviyesi","service level","uptime","availability"],
+      price: ["fiyat","price","artış","increase","escalation","endeks","index","revizyon"]
+    };
+
+    function normalize(s){
+      return String(s||"")
+        .toLowerCase()
+        .replaceAll("ı","i").replaceAll("İ","i")
+        .replaceAll("ğ","g").replaceAll("Ğ","g")
+        .replaceAll("ü","u").replaceAll("Ü","u")
+        .replaceAll("ş","s").replaceAll("Ş","s")
+        .replaceAll("ö","o").replaceAll("Ö","o")
+        .replaceAll("ç","c").replaceAll("Ç","c");
+    }
+
+    function splitParagraphs(text){
+      // split on blank lines OR long line breaks, keep meaningful chunks
+      const raw = String(text||"").split(/\n\s*\n/g).map(x=>x.trim()).filter(x=>x.length>0);
+      // further split overly long chunks
+      const out = [];
+      for(const p of raw){
+        if(p.length > 900){
+          const parts = p.split(/\n/g).map(x=>x.trim()).filter(Boolean);
+          out.push(...parts);
+        } else {
+          out.push(p);
+        }
+      }
+      return out;
+    }
+
+    function tokenMatches(parNorm, tokenNorm){
+      // simple contains; could be upgraded to word boundaries
+      return parNorm.includes(tokenNorm);
+    }
+
+    function scoreParagraph(par, queryTokens){
+      const pn = normalize(par);
+      let hits = 0;
+      const matched = [];
+      for(const t of queryTokens){
+        const tn = normalize(t);
+        if(!tn || tn.length < 2) continue;
+        if(tokenMatches(pn, tn)){
+          hits += 1;
+          matched.push(t);
+        }
+      }
+      // weight: shorter paragraph gets slightly higher density if same hits
+      const density = hits / Math.max(60, par.length);
+      const score = hits * 10 + density * 200;
+      return { score, hits, matched };
+    }
+
+    function parseIntentAndTokens(userText){
+      const u = normalize(userText.trim());
+      const command = Object.keys(SYN).find(k => u === k || u.startsWith(k+" "));
+      if(command){
+        return { intent: command, tokens: SYN[command] };
+      }
+
+      // if user typed a synonym keyword, infer intent
+      for(const [intent, list] of Object.entries(SYN)){
+        for(const w of list){
+          if(u.includes(normalize(w))){
+            // augment tokens: user words + synonym cluster
+            const userTokens = userText.split(/\s+/).slice(0, 12);
+            return { intent, tokens: [...new Set([...list, ...userTokens])] };
+          }
+        }
+      }
+
+      // fallback: user tokens only + small global add-ons
+      const userTokens = userText.split(/\s+/).slice(0, 14);
+      return { intent: "general", tokens: userTokens };
+    }
+
+    function inContractSearch(contractText, userText){
+      const paragraphs = splitParagraphs(contractText);
+      const { intent, tokens } = parseIntentAndTokens(userText);
+
+      const scored = paragraphs.map((p, idx)=>{
+        const s = scoreParagraph(p, tokens);
+        return { idx, p, ...s };
+      }).filter(x=>x.hits>0);
+
+      scored.sort((a,b)=>b.score-a.score);
+
+      const top = scored.slice(0, 3);
+      return { intent, top, totalHits: scored.length };
+    }
+
+    // -----------------------
+    // Notice drafting (unchanged)
+    // -----------------------
+    function fmtDateTR(iso){
+      if(!iso) return "[Tarih]";
+      const [y,m,d]=iso.split("-");
+      return `${d}.${m}.${y}`;
+    }
+    function fmtDateEN(iso){
+      if(!iso) return "[Date]";
+      return iso;
+    }
+
+    function generateNotice({type, lang, sender, receiver, subject, end_date, critical_date}){
+      const today = new Date().toISOString().slice(0,10);
+      if(lang === "tr"){
+        const t = fmtDateTR(today);
+        const end = fmtDateTR(end_date);
+        const dead = fmtDateTR(critical_date);
+        if(type==="termination"){
+          return `FESİH BİLDİRİMİ
+
+${t}
+
+Kime: ${receiver}
+Kimden: ${sender}
+Konu: Sözleşme – Fesih bildirimi / ${subject}
+
+Sayın Yetkili,
+
+${subject} konulu sözleşmenin ilgili hükümleri uyarınca, işbu yazı ile sözleşmeyi feshetme irademizi bildiririz.
+
+Sözleşmenin bitiş tarihi: ${end}
+Bildirim son tarihi (varsa): ${dead}
+
+Bu bildirimin, sözleşmede öngörülen bildirim süresi ve usul şartlarına uygun olarak kayda alınmasını rica ederiz.
+
+Saygılarımızla,
+${sender}`;
+        }
+        if(type==="renewal_intent"){
+          return `YENİLEME NİYETİ BİLDİRİMİ
+
+${t}
+
+Kime: ${receiver}
+Kimden: ${sender}
+Konu: Sözleşme – Yenileme niyeti / ${subject}
+
+Sayın Yetkili,
+
+${subject} konulu sözleşmenin ${end} tarihinde sona erecek süresinin, karşılıklı mutabakat ile yenilenmesine ilişkin niyetimizi bildiririz. Yenileme koşullarının görüşülmesi için uygun olduğunuz tarih aralıklarını paylaşmanızı rica ederiz.
+
+Saygılarımızla,
+${sender}`;
+        }
+        return `YENİLENMEME BİLDİRİMİ
+
+${t}
+
+Kime: ${receiver}
+Kimden: ${sender}
+Konu: Sözleşme – Yenilenmeme bildirimi / ${subject}
+
+Sayın Yetkili,
+
+${subject} konulu sözleşmenin süresi ${end} tarihinde sona erecektir. Sözleşmenin otomatik yenilenmesine muvafakat etmediğimizi ve sözleşmenin süre sonunda yenilenmeyeceğini işbu yazı ile bildiririz.
+
+Bildirim son tarihi (varsa): ${dead}
+
+Gereğini rica ederiz.
+
+Saygılarımızla,
+${sender}`;
+      }
+
+      const t = fmtDateEN(today);
+      const end = fmtDateEN(end_date);
+      const dead = fmtDateEN(critical_date);
+      if(type==="termination"){
+        return `NOTICE OF TERMINATION
+
+${t}
+
+To: ${receiver}
+From: ${sender}
+Subject: Agreement – Notice of Termination / ${subject}
+
+Dear Sir/Madam,
+
+Pursuant to the relevant provisions of the Agreement regarding ${subject}, we hereby provide written notice of our intent to terminate the agreement.
+
+Agreement end date: ${end}
+Notice deadline (if applicable): ${dead}
+
+Please acknowledge receipt of this notice in accordance with the notice requirements set forth in the agreement.
+
+Sincerely,
+${sender}`;
+      }
+      if(type==="renewal_intent"){
+        return `NOTICE OF INTENT TO RENEW
+
+${t}
+
+To: ${receiver}
+From: ${sender}
+Subject: Agreement – Intent to Renew / ${subject}
+
+Dear Sir/Madam,
+
+We hereby express our intent to renew the Agreement regarding ${subject}, which is set to expire on ${end}. Please share your availability to discuss renewal terms.
+
+Sincerely,
+${sender}`;
+      }
+      return `NOTICE OF NON-RENEWAL
+
+${t}
+
+To: ${receiver}
+From: ${sender}
+Subject: Agreement – Notice of Non-Renewal / ${subject}
+
+Dear Sir/Madam,
+
+The Agreement regarding ${subject} is scheduled to end on ${end}. We hereby notify you that we do not consent to any automatic renewal and that the agreement shall not be renewed upon expiration.
+
+Notice deadline (if applicable): ${dead}
+
+Sincerely,
+${sender}`;
+    }
+
+    // -----------------------
+    // UI helpers
+    // -----------------------
+    const $ = (id)=>document.getElementById(id);
+    function toast(msg){
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(()=>el.classList.remove("show"), 1100);
+    }
+    function escapeHtml(str){
+      return String(str ?? "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+    function escapeAttr(str){ return escapeHtml(str).replaceAll("\n"," "); }
+
+    function setLang(state, lang){
+      state.lang = lang;
+      saveState(state);
+      applyLang(state);
+      renderAll(state);
+    }
+
+    function applyLang(state){
+      const t = I18N[state.lang];
+      document.documentElement.lang = state.lang;
+      $("ui_subtitle").textContent = t.subtitle;
+      $("ui_left_title").textContent = t.leftTitle;
+      $("ui_left_hint").textContent = t.leftHint;
+      $("ui_th_file").textContent = t.thFile;
+      $("ui_th_risk").textContent = t.thRisk;
+      $("ui_th_crit").textContent = t.thCrit;
+      $("ui_open_tasks").textContent = t.openTasks;
+      $("ui_th_role").textContent = t.role;
+      $("ui_th_title").textContent = t.title;
+      $("ui_th_due").textContent = t.due;
+
+      $("ui_detail_hint").textContent = t.detailHint;
+
+      $("ui_summary").textContent = t.summary;
+      $("ui_workflow").textContent = t.workflow;
+
+      $("ui_chat_title").textContent = t.chatTitle;
+      $("ui_chat_hint").textContent = t.chatHint;
+      $("chat_input").placeholder = t.chatPlaceholder;
+      $("btn_chat_send").textContent = t.chatSend;
+      $("btn_chat_clear").textContent = t.chatClear;
+
+      $("ui_notice").textContent = t.notice;
+      $("ui_notice_type").textContent = t.noticeType;
+      $("ui_notice_lang").textContent = t.noticeLang;
+      $("ui_sender").textContent = t.sender;
+      $("ui_receiver").textContent = t.receiver;
+      $("ui_subject").textContent = t.subject;
+      $("btn_generate").textContent = t.generate;
+      $("btn_copy").textContent = t.copy;
+      $("ui_disclaimer").textContent = t.disclaimer;
+
+      $("ui_evidence").textContent = t.evidence;
+      $("ui_evidence_hint").textContent = t.evidenceHint;
+
+      $("ui_contract_tasks").textContent = t.contractTasks;
+      $("ui_new_task").textContent = t.newTask;
+      $("ui_task_role").textContent = t.taskRole;
+      $("ui_task_priority").textContent = t.taskPriority;
+      $("ui_task_title").textContent = t.taskTitle;
+      $("ui_task_desc").textContent = t.taskDesc;
+      $("ui_task_due").textContent = t.taskDue;
+      $("btn_add_task").textContent = t.addTask;
+
+      $("ui_th_status").textContent = t.status;
+      $("ui_th_role2").textContent = t.role;
+      $("ui_th_title2").textContent = t.title;
+      $("ui_th_prio").textContent = t.prio;
+      $("ui_th_due2").textContent = t.due;
+
+      $("ui_raw").textContent = t.raw;
+
+      $("ui_email").textContent = t.email;
+      $("ui_user_role").textContent = t.userRole;
+
+      $("btn_reset").textContent = t.reset;
+      $("btn_export").textContent = t.export;
+      $("btn_import").textContent = t.import;
+
+      $("btn_legal_approve").textContent = t.legalApprove;
+      $("btn_mgmt_approve").textContent = t.mgmtApprove;
+      $("btn_send").textContent = t.send;
+      $("btn_reset_flow").textContent = t.resetFlow;
+
+      $("lang_tr").classList.toggle("active", state.lang==="tr");
+      $("lang_en").classList.toggle("active", state.lang==="en");
+
+      // notice type select labels
+      const nt = $("notice_type");
+      [...nt.options].forEach(opt=>{
+        opt.textContent = t.noticeTypes[opt.value] || opt.value;
+      });
+    }
+
+    // -----------------------
+    // Chat rendering
+    // -----------------------
+    function getChat(state, contractId){
+      state.chatByContract = state.chatByContract || {};
+      if(!state.chatByContract[contractId]){
+        const botHello = I18N[state.lang].bot.hello;
+        state.chatByContract[contractId] = [{ role:"bot", text: botHello }];
+      }
+      return state.chatByContract[contractId];
+    }
+
+    function pushChat(state, contractId, role, text, meta){
+      const log = getChat(state, contractId);
+      log.push({ role, text, meta: meta || null, ts: Date.now() });
+      saveState(state);
+    }
+
+    function renderChat(state){
+      const c = state.contracts.find(x=>x.id===state.selectedContractId);
+      const chatlog = $("chatlog");
+      chatlog.innerHTML = "";
+      if(!c){
+        chatlog.innerHTML = `<div class="hint">${escapeHtml(I18N[state.lang].bot.noContract)}</div>`;
+        return;
+      }
+      const log = getChat(state, c.id);
+
+      for(const m of log){
+        const div = document.createElement("div");
+        div.className = "msg " + (m.role==="user" ? "user" : "bot");
+
+        let extra = "";
+        if(m.meta && m.meta.evidence && m.meta.evidence.length){
+          const ev = m.meta.evidence;
+          extra = `
+            <div class="evidenceCard">
+              <div class="scoreLine">
+                <div style="font-weight:900;">Evidence</div>
+                <div class="smallmuted">${escapeHtml(m.meta.intent || "general")} • ${ev.length} hit(s)</div>
+              </div>
+              ${ev.map((x,i)=>`
+                <div style="margin-top:10px;">
+                  <div class="smallmuted">#${i+1} • score ${Math.round(x.score)} • hits ${x.hits}</div>
+                  <div class="mono">${escapeHtml(x.text)}</div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+
+        div.innerHTML = `<div class="bubble">${escapeHtml(m.text)}${extra}</div>`;
+        chatlog.appendChild(div);
+      }
+      chatlog.scrollTop = chatlog.scrollHeight;
+
+      renderChips(state);
+    }
+
+    function renderChips(state){
+      const t = I18N[state.lang];
+      const chips = [
+        {k:"termination", label: state.lang==="en" ? "Termination clause" : "Fesih maddesi"},
+        {k:"notice", label: state.lang==="en" ? "Notice period" : "Bildirim süresi"},
+        {k:"renewal", label: state.lang==="en" ? "Renewal" : "Yenileme"},
+        {k:"penalty", label: state.lang==="en" ? "Penalty" : "Cezai şart"},
+        {k:"payment", label: state.lang==="en" ? "Payment" : "Ödeme"},
+        {k:"dispute", label: state.lang==="en" ? "Dispute/Jurisdiction" : "Uyuşmazlık/YM"},
+      ];
+      const row = $("chiprow");
+      row.innerHTML = chips.map(ch=>`<button class="chip" data-k="${ch.k}">${ch.label}</button>`).join("");
+      row.querySelectorAll("button[data-k]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          const q = btn.getAttribute("data-k");
+          handleChatSend(state, q);
+        });
+      });
+    }
+
+    function handleChatSend(state, userText){
+      const c = state.contracts.find(x=>x.id===state.selectedContractId);
+      const t = I18N[state.lang];
+      if(!c){
+        toast(t.bot.noContract);
+        return;
+      }
+      const q = (userText || "").trim();
+      if(!q) return;
+
+      pushChat(state, c.id, "user", q);
+
+      const res = inContractSearch(c.raw_text || "", q);
+
+      if(!res.top || res.top.length === 0){
+        pushChat(state, c.id, "bot", t.bot.noHit);
+        renderChat(state);
+        return;
+      }
+
+      const evidence = res.top.map(x=>({
+        score: x.score,
+        hits: x.hits,
+        text: x.p.length > 650 ? (x.p.slice(0, 650) + "…") : x.p
+      }));
+
+      // bot response: short + evidence attached
+      pushChat(state, c.id, "bot", t.bot.hits, { intent: res.intent, evidence });
+
+      renderChat(state);
+    }
+
+    // -----------------------
+    // Existing renderers (contracts/tasks/detail)
+    // -----------------------
+    function renderContracts(state){
+      const tb = $("contracts_tbody");
+      tb.innerHTML = "";
+      state.contracts.forEach(c=>{
+        const name = state.lang==="tr" ? c.name_tr : c.name_en;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${c.id}</td>
+          <td><a href="#" class="link" data-cid="${c.id}">${escapeHtml(name)}</a></td>
+          <td><span class="pill ${c.risk_level}">${c.risk_level} (${c.risk_score})</span></td>
+          <td>${c.critical_date || "-"}</td>
+        `;
+        tb.appendChild(tr);
+      });
+
+      tb.querySelectorAll("a[data-cid]").forEach(a=>{
+        a.addEventListener("click", (e)=>{
+          e.preventDefault();
+          state.selectedContractId = Number(a.getAttribute("data-cid"));
+          saveState(state);
+          renderDetail(state);
+          renderOpenTasks(state);
+        });
+      });
+    }
+
+    function renderOpenTasks(state){
+      const tb = $("tasks_tbody");
+      tb.innerHTML = "";
+      const open = state.tasks.filter(t=>t.status==="OPEN").slice(0, 12);
+      const t = I18N[state.lang];
+
+      open.forEach(task=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${task.id}</td>
+          <td>${escapeHtml(task.role)}</td>
+          <td><a href="#" class="link" data-cid="${task.contract_id}">${escapeHtml(task.title)}</a></td>
+          <td>${task.due || "-"}</td>
+          <td><button class="btn small" data-done="${task.id}">${t.done}</button></td>
+        `;
+        tb.appendChild(tr);
+      });
+
+      tb.querySelectorAll("a[data-cid]").forEach(a=>{
+        a.addEventListener("click", (e)=>{
+          e.preventDefault();
+          state.selectedContractId = Number(a.getAttribute("data-cid"));
+          saveState(state);
+          renderDetail(state);
+          renderOpenTasks(state);
+        });
+      });
+
+      tb.querySelectorAll("button[data-done]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          const id = Number(btn.getAttribute("data-done"));
+          const x = state.tasks.find(z=>z.id===id);
+          if(x){ x.status="DONE"; saveState(state); renderOpenTasks(state); renderDetail(state); toast(t.done); }
+        });
+      });
+    }
+
+    function renderSummaryBox(c, lang){
+      const yes = lang==="en" ? "Yes" : "Evet";
+      const no = lang==="en" ? "No" : "Hayır";
+      const dash = "-";
+      const auto = c.auto_renewal===true ? yes : (c.auto_renewal===false ? no : dash);
+
+      return `
+        <div class="row" style="align-items:center;">
+          <span class="pill ${c.risk_level}">${c.risk_level} (${c.risk_score})</span>
+          <span class="pill ${c.workflow_status}">${c.workflow_status}</span>
+        </div>
+        <div class="sep"></div>
+        <table>
+          <tbody>
+            <tr><th style="width:160px;">Start</th><td>${c.start_date || dash}</td></tr>
+            <tr><th>End</th><td>${c.end_date || dash}</td></tr>
+            <tr><th>Critical date</th><td>${c.critical_date || dash}</td></tr>
+            <tr><th>Notice days</th><td>${c.notice_days ?? dash}</td></tr>
+            <tr><th>Auto-renew</th><td>${auto}</td></tr>
+            <tr><th>Subject</th><td>${escapeHtml(c.subject || dash)}</td></tr>
+            <tr><th>Party A</th><td>${escapeHtml(c.parties?.a || dash)}</td></tr>
+            <tr><th>Party B</th><td>${escapeHtml(c.parties?.b || dash)}</td></tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderWorkflowBox(c, lang){
+      const t = I18N[lang];
+      const steps = ["DRAFT","LEGAL_APPROVED","MGMT_APPROVED","SENT"];
+      const idx = steps.indexOf(c.workflow_status);
+      return `
+        <div class="row">
+          ${steps.map((s,i)=>`<span class="pill ${s}" style="opacity:${i<=idx?1:.35}">${t.steps[s]}</span>`).join("")}
+        </div>
+        <div class="hint" style="margin-top:10px;">
+          ${lang==="en"
+            ? "Rule: Legal approves → Management approves → Send."
+            : "Kural: Legal onayı → Management onayı → Gönderim."}
+        </div>
+      `;
+    }
+
+    function renderEvidenceBox(c, lang){
+      const e = c.evidence || {};
+      const blocks = [
+        {k:"term", label: lang==="en" ? "Term evidence" : "Süre kanıtı"},
+        {k:"auto_renewal", label: lang==="en" ? "Auto-renewal evidence" : "Oto yenileme kanıtı"},
+        {k:"notice", label: lang==="en" ? "Notice evidence" : "Bildirim kanıtı"},
+        {k:"penalty", label: lang==="en" ? "Penalty evidence" : "Ceza kanıtı"},
+      ];
+      return blocks.map(b=>{
+        const val = e[b.k] || (lang==="en" ? "Not detected." : "Tespit edilemedi.");
+        return `
+          <div class="card" style="box-shadow:none;border:1px solid var(--line); margin:10px 0;">
+            <div style="font-weight:900;margin-bottom:6px;">${b.label}</div>
+            <div class="mono">${escapeHtml(val)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderContractTasks(c, state){
+      const tb = $("contract_tasks_tbody");
+      tb.innerHTML = "";
+      const list = state.tasks.filter(x=>x.contract_id===c.id);
+      list.forEach(x=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${x.id}</td>
+          <td><span class="pill ${x.status}">${x.status}</span></td>
+          <td>${escapeHtml(x.role)}</td>
+          <td title="${escapeAttr(x.desc||"")}">${escapeHtml(x.title)}</td>
+          <td><span class="pill ${x.priority}">${x.priority}</span></td>
+          <td>${x.due || "-"}</td>
+          <td>${x.status==="OPEN" ? `<button class="btn small" data-done="${x.id}">Done</button>` : ""}</td>
+        `;
+        tb.appendChild(tr);
+      });
+
+      tb.querySelectorAll("button[data-done]").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          const id = Number(btn.getAttribute("data-done"));
+          const x = state.tasks.find(z=>z.id===id);
+          if(x){ x.status="DONE"; saveState(state); renderContractTasks(c,state); renderOpenTasks(state); toast("OK"); }
+        });
+      });
+    }
+
+    function renderMailPreview(state, c){
+      const last = state.lastDraftByContract?.[c.id];
+      const preview = $("mail_preview");
+      if(!last || !last.text){
+        preview.innerHTML = `<div class="hint">${state.lang==="en" ? "Generate a notice draft to preview email content." : "Mail önizlemesi için önce taslak üretin."}</div>`;
+        return;
+      }
+      const canSend = (c.workflow_status === "MGMT_APPROVED");
+      preview.innerHTML = `
+        <div class="card" style="box-shadow:none;border:1px solid var(--line);">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:900;">To: ${escapeHtml(last.meta.receiver)}</div>
+              <div class="hint">From: ${escapeHtml(last.meta.sender)}</div>
+              <div class="hint">Subject: ${escapeHtml(last.meta.mailSubject)}</div>
+            </div>
+            <div><span class="pill ${c.workflow_status}">${c.workflow_status}</span></div>
+          </div>
+          <div class="sep"></div>
+          <pre class="pre mono">${escapeHtml(last.text)}</pre>
+          <div class="hint" style="margin-top:8px;">
+            ${canSend ? (state.lang==="en" ? "Ready to send (simulated)." : "Gönderime hazır (simülasyon).")
+                      : (state.lang==="en" ? "Workflow not ready to send." : "Onay akışı gönderime uygun değil.")}
+          </div>
+        </div>
+      `;
+    }
+
+    function wireWorkflowButtons(state, c){
+      const userRole = $("user_role").value;
+      const legalBtn = $("btn_legal_approve");
+      const mgmtBtn  = $("btn_mgmt_approve");
+      const sendBtn  = $("btn_send");
+
+      legalBtn.disabled = (userRole !== "Legal");
+      mgmtBtn.disabled  = (userRole !== "Management");
+      sendBtn.disabled  = (userRole !== "Management");
+
+      if(c.workflow_status === "DRAFT"){
+        legalBtn.disabled = (userRole !== "Legal");
+        mgmtBtn.disabled = true;
+        sendBtn.disabled = true;
+      } else if(c.workflow_status === "LEGAL_APPROVED"){
+        legalBtn.disabled = true;
+        mgmtBtn.disabled = (userRole !== "Management") ? true : false;
+        sendBtn.disabled = true;
+      } else if(c.workflow_status === "MGMT_APPROVED"){
+        legalBtn.disabled = true;
+        mgmtBtn.disabled = true;
+        sendBtn.disabled = (userRole !== "Management") ? true : false;
+      } else {
+        legalBtn.disabled = true;
+        mgmtBtn.disabled = true;
+        sendBtn.disabled = true;
+      }
+    }
+
+    function renderDetail(state){
+      const c = state.contracts.find(x=>x.id===state.selectedContractId);
+      if(!c){
+        $("detail_content").style.display = "none";
+        $("ui_detail_hint").style.display = "block";
+        $("ui_detail_hint").textContent = I18N[state.lang].detailHint;
+        return;
+      }
+
+      $("detail_content").style.display = "block";
+      $("ui_detail_hint").style.display = "none";
+
+      const name = state.lang==="tr" ? c.name_tr : c.name_en;
+      $("ui_detail_title").textContent = name;
+
+      $("summary_box").innerHTML = renderSummaryBox(c, state.lang);
+      $("workflow_box").innerHTML = renderWorkflowBox(c, state.lang);
+
+      // prefill notice inputs
+      $("sender").value = c.parties?.a || "";
+      $("receiver").value = c.parties?.b || "";
+      $("subject").value = c.subject || "";
+
+      // evidence (static ones)
+      $("evidence_box").innerHTML = renderEvidenceBox(c, state.lang);
+
+      // raw
+      $("raw_text").textContent = c.raw_text || "";
+
+      // tasks
+      renderContractTasks(c, state);
+
+      // mail preview
+      renderMailPreview(state, c);
+
+      // chat
+      renderChat(state);
+
+      wireWorkflowButtons(state, c);
+    }
+
+    function renderAll(state){
+      renderContracts(state);
+      renderOpenTasks(state);
+      renderDetail(state);
+    }
+
+    // -----------------------
+    // Export / Import
+    // -----------------------
+    function exportJSON(state){
+      const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "clauseguard_demo_export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(file, cb){
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{ cb(JSON.parse(reader.result)); }catch{ cb(null); }
+      };
+      reader.readAsText(file);
+    }
+
+    // -----------------------
+    // Init
+    // -----------------------
+    function init(){
+      let state = loadState();
+      if(!state){
+        state = demoData();
+        saveState(state);
+      }
+      applyLang(state);
+
+      $("lang_tr").addEventListener("click", (e)=>{ e.preventDefault(); setLang(state,"tr"); });
+      $("lang_en").addEventListener("click", (e)=>{ e.preventDefault(); setLang(state,"en"); });
+
+      $("btn_reset").addEventListener("click", ()=>{
+        state = demoData();
+        saveState(state);
+        applyLang(state);
+        renderAll(state);
+        toast("OK");
+      });
+
+      $("btn_export").addEventListener("click", ()=> exportJSON(state));
+      $("btn_import").addEventListener("click", ()=> $("import_file").click());
+      $("import_file").addEventListener("change", (e)=>{
+        const f = e.target.files?.[0];
+        if(!f) return;
+        importJSON(f, (obj)=>{
+          if(!obj || !obj.contracts || !obj.tasks){
+            toast(state.lang==="en" ? "Invalid JSON" : "JSON geçersiz");
+            return;
+          }
+          state = obj;
+          saveState(state);
+          applyLang(state);
+          renderAll(state);
+          toast(state.lang==="en" ? "Imported" : "İçe aktarıldı");
+        });
+        e.target.value = "";
+      });
+
+      // Chat send
+      $("btn_chat_send").addEventListener("click", ()=>{
+        handleChatSend(state, $("chat_input").value);
+        $("chat_input").value = "";
+      });
+      $("chat_input").addEventListener("keydown", (e)=>{
+        if(e.key === "Enter"){
+          e.preventDefault();
+          $("btn_chat_send").click();
+        }
+      });
+      $("btn_chat_clear").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        state.chatByContract = state.chatByContract || {};
+        state.chatByContract[c.id] = [{ role:"bot", text: I18N[state.lang].bot.hello }];
+        saveState(state);
+        renderChat(state);
+        toast("OK");
+      });
+
+      // Draft generate
+      $("btn_generate").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+
+        const type = $("notice_type").value;
+        const lang = $("notice_lang").value;
+        const sender = $("sender").value.trim() || (c.parties?.a || "[Your Company]");
+        const receiver = $("receiver").value.trim() || (c.parties?.b || "[Counterparty]");
+        const subject = $("subject").value.trim() || (c.subject || "[Contract Subject]");
+
+        const text = generateNotice({ type, lang, sender, receiver, subject, end_date:c.end_date, critical_date:c.critical_date });
+
+        const mailSubject = (lang==="tr")
+          ? `Sözleşme Bildirimi – ${subject} (${type})`
+          : `Contract Notice – ${subject} (${type})`;
+
+        state.lastDraftByContract = state.lastDraftByContract || {};
+        state.lastDraftByContract[c.id] = { type, lang, text, meta:{ sender, receiver, subject, mailSubject } };
+        saveState(state);
+
+        $("draft_box").textContent = text;
+        renderMailPreview(state, c);
+        toast(lang==="en" ? "Draft generated" : "Taslak üretildi");
+      });
+
+      $("btn_copy").addEventListener("click", async ()=>{
+        const txt = $("draft_box").textContent || "";
+        if(!txt.trim()){
+          toast(state.lang==="en" ? "Nothing to copy" : "Kopyalanacak metin yok");
+          return;
+        }
+        await navigator.clipboard.writeText(txt);
+        toast(state.lang==="en" ? "Copied" : "Kopyalandı");
+      });
+
+      // Add task
+      function nextTaskId(){
+        return Math.max(0, ...state.tasks.map(t=>t.id)) + 1;
+      }
+      $("btn_add_task").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        const role = $("task_role").value;
+        const priority = $("task_priority").value;
+        const title = $("task_title").value.trim();
+        const desc = $("task_desc").value.trim();
+        const due = $("task_due").value.trim();
+        if(!title){ toast(state.lang==="en" ? "Title required" : "Başlık gerekli"); return; }
+
+        state.tasks.push({ id: nextTaskId(), contract_id:c.id, role, title, due, status:"OPEN", priority, desc });
+        saveState(state);
+
+        $("task_title").value=""; $("task_desc").value=""; $("task_due").value="";
+        renderDetail(state);
+        renderOpenTasks(state);
+        toast(state.lang==="en" ? "Task added" : "Görev eklendi");
+      });
+
+      // Workflow
+      $("user_role").addEventListener("change", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        wireWorkflowButtons(state, c);
+      });
+
+      $("btn_legal_approve").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        if(c.workflow_status !== "DRAFT") return;
+        c.workflow_status = "LEGAL_APPROVED";
+        saveState(state);
+        renderDetail(state);
+        toast("LEGAL_APPROVED");
+      });
+
+      $("btn_mgmt_approve").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        if(c.workflow_status !== "LEGAL_APPROVED") return;
+        c.workflow_status = "MGMT_APPROVED";
+        saveState(state);
+        renderDetail(state);
+        toast("MGMT_APPROVED");
+      });
+
+      $("btn_send").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        if(c.workflow_status !== "MGMT_APPROVED"){ toast(state.lang==="en" ? "Not approved" : "Onay tamam değil"); return; }
+        const last = state.lastDraftByContract?.[c.id];
+        if(!last || !last.text){ toast(state.lang==="en" ? "Generate draft first" : "Önce taslak üretin"); return; }
+        c.workflow_status = "SENT";
+        saveState(state);
+        renderDetail(state);
+        toast(state.lang==="en" ? "Sent (simulated)" : "Gönderildi (simüle)");
+      });
+
+      $("btn_reset_flow").addEventListener("click", ()=>{
+        const c = state.contracts.find(x=>x.id===state.selectedContractId);
+        if(!c) return;
+        c.workflow_status = "DRAFT";
+        saveState(state);
+        renderDetail(state);
+        toast("OK");
+      });
+
+      // initial
+      renderAll(state);
+      const c = state.contracts.find(x=>x.id===state.selectedContractId);
+      if(c){
+        const last = state.lastDraftByContract?.[c.id];
+        if(last?.text) $("draft_box").textContent = last.text;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
